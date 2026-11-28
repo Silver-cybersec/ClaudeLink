@@ -1,0 +1,128 @@
+[
+  {
+    "id": "F-01",
+    "级别": "中",
+    "类别": "恢复完整性",
+    "路径": "src/Launcher.App/Services/WindowsEnvironment.cs",
+    "行号": "20-85",
+    "commit_sha": "dd9f001b43adac9166471073671ed1b2c217328c",
+    "证据链接": [
+      "https://github.com/slobys/ClaudeLink/blob/dd9f001b43adac9166471073671ed1b2c217328c/src/Launcher.App/Services/WindowsEnvironment.cs#L62",
+      "https://github.com/slobys/ClaudeLink/blob/dd9f001b43adac9166471073671ed1b2c217328c/src/Launcher.App/Services/EngineHost.cs#L159",
+      "https://github.com/slobys/ClaudeLink/blob/dd9f001b43adac9166471073671ed1b2c217328c/src/Launcher.App/Services/ProcessTools.cs#L142",
+      "https://github.com/slobys/ClaudeLink/blob/dd9f001b43adac9166471073671ed1b2c217328c/src/Launcher.Core/CoreConfigBuilder.cs#L27",
+      "https://github.com/slobys/ClaudeLink/blob/dd9f001b43adac9166471073671ed1b2c217328c/src/Launcher.Mac/Host.swift#L53"
+    ],
+    "确认状态": "已确认",
+    "描述": "IPv6 与时区在改动前写入日志，会话结束会调用恢复。时区只在“当前时区仍等于本次设置值”时回滚；若此时 IPv6 恢复成功，日志会被标成已恢复或被清空，原时区不再保留。TUN 的 auto_route、strict_route 与 hijack-dns 不进入该日志，停止时先向 sing-box 发 Ctrl+C 或 SIGTERM，超时后 Kill/SIGKILL。本仓库没有改 hosts、系统 DNS 服务器列表或系统代理的代码。关闭 IPv6 的范围是 Windows 上当时处于 Up 的物理网卡，或 macOS 上当时 active 的 en 服务；TUN 配置仍带有 IPv6 地址 fdfe:dcba:9876::1/126。异常退出后路由或 DNS 劫持是否残留，本审计未实测。",
+    "建议": "把 TUN 接口、路由和 DNS 劫持纳入同一份恢复日志，并在进程退出后复检。当前时区已不再等于本次设置值时，保留原时区记录并明确提示，避免直接标成已恢复。强制结束内核后增加残留检查。"
+  },
+  {
+    "id": "F-02",
+    "级别": "中",
+    "类别": "提权范围",
+    "路径": "src/Launcher.App/Services/ProcessTools.cs",
+    "行号": "58-65",
+    "commit_sha": "dd9f001b43adac9166471073671ed1b2c217328c",
+    "证据链接": [
+      "https://github.com/slobys/ClaudeLink/blob/dd9f001b43adac9166471073671ed1b2c217328c/src/Launcher.App/app.manifest#L5",
+      "https://github.com/slobys/ClaudeLink/blob/dd9f001b43adac9166471073671ed1b2c217328c/src/Launcher.App/Services/ProcessTools.cs#L58",
+      "https://github.com/slobys/ClaudeLink/blob/dd9f001b43adac9166471073671ed1b2c217328c/src/Launcher.App/Services/EngineHost.cs#L197",
+      "https://github.com/slobys/ClaudeLink/blob/dd9f001b43adac9166471073671ed1b2c217328c/src/Launcher.Mac/Session.swift#L12",
+      "https://github.com/slobys/ClaudeLink/blob/dd9f001b43adac9166471073671ed1b2c217328c/src/Launcher.Mac/Host.swift#L66",
+      "https://github.com/slobys/ClaudeLink/blob/dd9f001b43adac9166471073671ed1b2c217328c/installer/Installer.cs#L356"
+    ],
+    "确认状态": "已确认",
+    "描述": "主程序清单是 asInvoker，安装器文案写明安装到当前用户、不需要管理员，卸载项写在 HKCU。连接时若启用 TUN、临时关闭 IPv6 或匹配时区，Windows 用 runas 把完整的 ClaudeNetworkLauncher.exe 提升为 --engine-host；该进程以管理员身份改网卡绑定、调用 tzutil，并运行 sing-box。macOS 通过 osascript 的 administrator privileges 执行 root shell：在 /private/var/db/ClaudeLink/Sessions 安装宿主与 sing-box 后 nohup 启动。root 脚本对路径做了引用并核对 SHA-256。权限持续到会话结束，影响整机外网（局域网地址走 direct）以及系统时区。桌面模式强制 TUN。未见 launchd、计划任务或开机 Run 键。",
+    "建议": "保持主界面不提权。把 Windows 提权目标收成只含环境恢复与内核监护的小程序，并在界面上写明授权期间可改全机路由、DNS 劫持、IPv6 与时区。"
+  },
+  {
+    "id": "F-03",
+    "级别": "中",
+    "类别": "远程内容与流量接管",
+    "路径": "src/Launcher.App/Services/NetworkServices.cs",
+    "行号": "71-78",
+    "commit_sha": "dd9f001b43adac9166471073671ed1b2c217328c",
+    "证据链接": [
+      "https://github.com/slobys/ClaudeLink/blob/dd9f001b43adac9166471073671ed1b2c217328c/src/Launcher.App/Services/NetworkServices.cs#L71",
+      "https://github.com/slobys/ClaudeLink/blob/dd9f001b43adac9166471073671ed1b2c217328c/src/Launcher.Mac/Networking.swift#L8",
+      "https://github.com/slobys/ClaudeLink/blob/dd9f001b43adac9166471073671ed1b2c217328c/src/Launcher.Core/NodeImporter.cs#L314",
+      "https://github.com/slobys/ClaudeLink/blob/dd9f001b43adac9166471073671ed1b2c217328c/scripts/build-macos.sh#L63",
+      "https://github.com/slobys/ClaudeLink/blob/dd9f001b43adac9166471073671ed1b2c217328c/src/Launcher.Core/CoreConfigBuilder.cs#L56"
+    ],
+    "确认状态": "已确认",
+    "描述": "订阅地址允许 http 或 https，并拒绝把用户名密码放在 URL 里。HttpClient 与 URLSession 的默认行为会跟随重定向，初始方案检查不覆盖重定向后的 URL。节点 TLS 可以带 insecure/skip-cert-verify。导入结果经过协议与字段白名单，不会把订阅正文交给 shell，也不接受任意 sing-box 出站类型。一旦用户连接且 TUN 开启，非私网流量按配置交给该节点，DNS 最终走经代理的 1.1.1.1 DoH。macOS Info.plist 由构建脚本写入 NSAllowsArbitraryLoads。明文订阅或关闭证书校验的节点，会让路径上的修改者决定整机出口。",
+    "建议": "默认只接受 https 订阅，拒绝从 https 重定向到 http，并在导入 insecure 节点时单独提示。评估去掉 NSAllowsArbitraryLoads。"
+  },
+  {
+    "id": "F-04",
+    "级别": "中",
+    "类别": "发布与更新完整性",
+    "路径": "src/Launcher.App/Services/ReleaseUpdater.cs",
+    "行号": "9-113",
+    "commit_sha": "dd9f001b43adac9166471073671ed1b2c217328c",
+    "证据链接": [
+      "https://github.com/slobys/ClaudeLink/blob/dd9f001b43adac9166471073671ed1b2c217328c/src/Launcher.App/Services/ReleaseUpdater.cs#L98",
+      "https://github.com/slobys/ClaudeLink/blob/dd9f001b43adac9166471073671ed1b2c217328c/src/Launcher.Mac/Updater.swift#L23",
+      "https://github.com/slobys/ClaudeLink/blob/dd9f001b43adac9166471073671ed1b2c217328c/scripts/build-macos.sh#L49",
+      "https://github.com/slobys/ClaudeLink/blob/dd9f001b43adac9166471073671ed1b2c217328c/scripts/sign-release.ps1#L7",
+      "https://github.com/slobys/ClaudeLink/blob/dd9f001b43adac9166471073671ed1b2c217328c/docs/开发与发布.md#L36",
+      "https://github.com/slobys/ClaudeLink/releases/tag/v1.5.3"
+    ],
+    "确认状态": "已确认",
+    "描述": "在线更新用源码中的 ECDSA P-256 公钥校验 update.json（macOS 为 update-macos-<arch>.json），清单绑定仓库名、文件名、大小和 SHA-256，通过后才允许启动安装包。2026-11-28 23:22 香港时间，用该公钥核对 v1.5.3 三份已发布清单签名，三份均通过；清单里的 Size 与 GitHub 资产大小一致，Sha256 与同版本 SHA256.json 的同名条目一致。未下载安装包或 DMG 重算哈希。签名私钥路径在文档中为 %LOCALAPPDATA%\\ClaudeLinkRelease\\signing-key.dat，仓库内未见私钥。macOS 构建使用 codesign --sign -，更新安装只做 codesign --verify，不核对团队标识；README 写明安装包尚未公证。工作流只上传 Actions artifact，不发布 Release。v1.5.3 的 Windows 安装包资产创建于 2026-11-25 17:20:47 香港时间，macOS x64 磁盘映像创建于 17:25:03，均早于标签提交 17:26:06；该提交相对父提交 adf46924 只改了 docs/VALIDATION.md。因此不能把全部 v1.5.3 二进制看成该提交之后的 CI 产物。",
+    "建议": "用本提交树重新构建并发布，或把标签指到实际构建的提交。为 Windows 增加 Authenticode，为 macOS 使用 Developer ID 并在更新时核对团队标识。发布页保留现有 SHA256.json，并说明哪些文件被签进 update.json。"
+  },
+  {
+    "id": "F-05",
+    "级别": "低",
+    "类别": "本地暴露面",
+    "路径": "src/Launcher.Core/CoreConfigBuilder.cs",
+    "行号": "23-26",
+    "commit_sha": "dd9f001b43adac9166471073671ed1b2c217328c",
+    "证据链接": [
+      "https://github.com/slobys/ClaudeLink/blob/dd9f001b43adac9166471073671ed1b2c217328c/src/Launcher.Core/CoreConfigBuilder.cs#L25",
+      "https://github.com/slobys/ClaudeLink/blob/dd9f001b43adac9166471073671ed1b2c217328c/src/Launcher.App/Services/CheckBrowser.cs#L85",
+      "https://github.com/slobys/ClaudeLink/blob/dd9f001b43adac9166471073671ed1b2c217328c/src/Launcher.App/Services/BrowserPrivacy.cs#L37",
+      "https://github.com/slobys/ClaudeLink/blob/dd9f001b43adac9166471073671ed1b2c217328c/src/Launcher.Core/NodeLatency.cs#L67",
+      "https://github.com/slobys/ClaudeLink/blob/dd9f001b43adac9166471073671ed1b2c217328c/src/Launcher.App/Services/EngineHost.cs#L79",
+      "https://github.com/slobys/ClaudeLink/blob/dd9f001b43adac9166471073671ed1b2c217328c/src/Launcher.App/Services/Storage.cs#L31"
+    ],
+    "确认状态": "已确认",
+    "描述": "混合代理入站绑定 127.0.0.1，默认端口 17890，没有认证。连接期间同一用户下的其他进程可以把流量送进已选节点。核对浏览器使用独立的 user-data-dir，并在 127.0.0.1 打开远程调试端口；应用通过 CDP 执行 Page.navigate 与 Runtime.evaluate。测速用的 Clash API 同样在 127.0.0.1，并带随机 Bearer。会话期间节点出站写在用户目录的 config.json 明文中，正常停止会删除；设置文件本身用当前用户 DPAPI（Windows）或登录钥匙串 AES-GCM（macOS）保存。上述接口都未见绑定到非回环地址。",
+    "建议": "为本地混合入站增加仅本进程可知的凭据，或仅在需要时监听。调试端口用完即关。会话配置使用后尽快删除，并限制目录 ACL。"
+  },
+  {
+    "id": "F-06",
+    "级别": "低",
+    "类别": "数据离开本机",
+    "路径": "src/Launcher.App/Services/NetworkServices.cs",
+    "行号": "146-186",
+    "commit_sha": "dd9f001b43adac9166471073671ed1b2c217328c",
+    "证据链接": [
+      "https://github.com/slobys/ClaudeLink/blob/dd9f001b43adac9166471073671ed1b2c217328c/src/Launcher.App/Services/NetworkServices.cs#L146",
+      "https://github.com/slobys/ClaudeLink/blob/dd9f001b43adac9166471073671ed1b2c217328c/src/Launcher.Mac/Networking.swift#L40",
+      "https://github.com/slobys/ClaudeLink/blob/dd9f001b43adac9166471073671ed1b2c217328c/src/Launcher.App/Services/BrowserPrivacy.cs#L9",
+      "https://github.com/slobys/ClaudeLink/blob/dd9f001b43adac9166471073671ed1b2c217328c/src/Launcher.App/Services/ReleaseUpdater.cs#L37",
+      "https://github.com/slobys/ClaudeLink/blob/dd9f001b43adac9166471073671ed1b2c217328c/docs/使用指南.md#L104"
+    ],
+    "确认状态": "已确认",
+    "描述": "连通性检查经当前代理请求 api.ipify.org、cloudflare.com/cdn-cgi/trace、claude.ai、api.anthropic.com、claude.com、platform.claude.com，再用出口 IP 请求 ipwho.is，失败时请求 ipapi.co。专用浏览器会打开 https://ip.net.coffee/claude/，页面脚本只遮挡该页上的 IP 显示。更新检查请求 github.com 的发布清单和 api.github.com，User-Agent 为 ClaudeLink/<版本> 或 ClaudeNetworkLauncher/1.0。订阅请求发往用户填写的地址。检查结果可写入会话目录的 network-report.json。已读代码中没有开发者自建遥测端点，也没有读取或上传 Claude/Anthropic 令牌、浏览器主配置或设备指纹的逻辑。这些请求是否在真实网络上发出，本审计未实测。",
+    "建议": "在连接前列出将要访问的第三方域名。检查报告若含出口 IP，断开时与会话配置一并删除。"
+  },
+  {
+    "id": "F-07",
+    "级别": "低",
+    "类别": "发行二进制中的测试入口",
+    "路径": "src/Launcher.App/App.xaml.cs",
+    "行号": "44-61",
+    "commit_sha": "dd9f001b43adac9166471073671ed1b2c217328c",
+    "证据链接": [
+      "https://github.com/slobys/ClaudeLink/blob/dd9f001b43adac9166471073671ed1b2c217328c/src/Launcher.App/App.xaml.cs#L44",
+      "https://github.com/slobys/ClaudeLink/blob/dd9f001b43adac9166471073671ed1b2c217328c/scripts/build.ps1#L15"
+    ],
+    "确认状态": "已确认",
+    "描述": "发布工程 Launcher.App 的启动参数包含 --engine-host、--recover，以及 --latency-test、--integration-test、--verify-release、--smoke-test、--export-brand、--clean-browser、--clean-temporary。build.ps1 发布的是该工程的自包含 EXE。同机用户可以给已安装的启动器传入测试参数。这些入口不监听外部接口，本审计未运行它们。",
+    "建议": "发布配置排除烟测与集成测试编译单元，只保留会话宿主与恢复所需参数。"
+  }
+]
